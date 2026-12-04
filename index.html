@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keystroke</title>
+<style>
+  :root {
+    --deep: #0f0f10; --bg: #141415; --card: #19191b; --raised: #232325; --raised-2: #2c2c2f;
+    --line: rgba(237, 237, 237, 0.08); --line-strong: rgba(237, 237, 237, 0.14);
+    --text: #ededed; --text-2: #a1a1a6; --muted: #85858b; --ghost: #5a5a60;
+    --ember: #e8684a; --ok: #4cc38a;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --mono: "Cascadia Mono", "JetBrains Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/20px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+  button { font: inherit; color: inherit; }
+  .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  :focus-visible { outline: 2px solid var(--text-2); outline-offset: 2px; }
+
+  header { height: 56px; display: flex; align-items: center; gap: 24px; padding: 0 32px; background: var(--deep); border-bottom: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 600; }
+  .brand .cap { width: 18px; height: 18px; border-radius: 4px; border: 1.5px solid var(--text); border-bottom-width: 3px; }
+  .seg { display: flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--card); border: 1px solid var(--line); }
+  .seg button { height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: none; color: var(--text-2); cursor: pointer;
+                transition: background-color 150ms var(--ease), color 150ms var(--ease); }
+  .seg button:hover { color: var(--text); }
+  .seg button.on { background: var(--raised-2); color: var(--text); box-shadow: inset 0 1px 0 rgba(255,255,255,0.08); }
+  .src { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+
+  main { max-width: 1200px; margin: 0 auto; padding: 40px 32px 64px; }
+  .caption { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; color: var(--muted); font-size: 13px; min-height: 24px; }
+  .caption .file { font-family: var(--mono); font-size: 12px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .caption .keys { margin-left: auto; display: flex; gap: 16px; white-space: nowrap; }
+  kbd { font: 11px/16px var(--mono); padding: 0 6px; border-radius: 4px; border: 1px solid var(--line-strong); border-bottom-width: 2px; color: var(--text-2); margin-right: 4px; }
+
+  .board { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 32px 36px; min-height: 280px; position: relative; }
+  pre { margin: 0; font: 19px/32px var(--mono); white-space: pre; overflow-x: auto; color: var(--ghost); tab-size: 4; }
+  pre span.done { color: var(--text); }
+  pre span.cur { box-shadow: inset 2px 0 0 var(--text); }
+  pre span.cur.miss { box-shadow: inset 2px 0 0 var(--ember); background: rgba(232,104,74,0.18); color: var(--ember); border-radius: 2px; }
+  pre span.nl::after { content: "\21B5"; color: var(--ghost); opacity: 0.6; font-size: 15px; }
+  pre span.done.nl::after { opacity: 0; }
+  .idle { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-2); background: rgba(25,25,27,0.72);
+          border-radius: 16px; opacity: 0; pointer-events: none; transition: opacity 200ms var(--ease); }
+  body.blur .idle { opacity: 1; }
+
+  .live { display: grid; grid-template-columns: repeat(3, 160px) 1fr; gap: 16px; margin-top: 24px; align-items: end; }
+  .live .label { color: var(--text-2); font-size: 13px; }
+  .live .fig { font: 500 30px/1 var(--mono); font-variant-numeric: tabular-nums; margin-top: 8px; }
+  .live .fig small { font-size: 14px; color: var(--muted); font-weight: 400; margin-left: 4px; }
+  .verdict { justify-self: end; text-align: right; color: var(--text-2); font-size: 13px; line-height: 20px; }
+  .verdict b { color: var(--text); font-weight: 500; }
+  .up { color: var(--ok); } .down { color: var(--ember); }
+
+  .lower { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 16px; margin-top: 48px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 24px; }
+  .card h2 { font-size: 15px; font-weight: 500; margin: 0; }
+  .card .sub { color: var(--muted); font-size: 12px; margin: 4px 0 20px; }
+
+  .kb { display: grid; gap: 6px; }
+  .kb .r { display: flex; gap: 6px; }
+  .key { flex: 1 1 0; height: 40px; border-radius: 6px; background: var(--raised); border: 1px solid var(--line); border-bottom: 2px solid rgba(0,0,0,0.45);
+         display: grid; place-items: center; font: 12px var(--mono); color: var(--text-2); position: relative; transition: background-color 300ms var(--ease); }
+  .key.none { color: var(--ghost); background: #1e1e20; }
+  .key .pc { position: absolute; right: 4px; bottom: 1px; font-size: 9px; color: rgba(237,237,237,0.7); }
+  .legend { display: flex; align-items: center; gap: 8px; margin-top: 16px; color: var(--muted); font-size: 12px; }
+  .legend .ramp { width: 120px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--raised), var(--ember)); }
+  .worst { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+  .worst span { font-size: 12px; color: var(--text-2); }
+  .worst kbd { color: var(--text); }
+
+  .runs { margin: 0; padding: 0; list-style: none; }
+  .runs li { display: grid; grid-template-columns: 72px 44px minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; }
+  .runs li:first-child { border-top: 0; }
+  .runs .w { font: 500 13px var(--mono); } .runs .a { font: 12px var(--mono); color: var(--text-2); }
+  .runs .f { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .runs .emptyrow { color: var(--muted); grid-template-columns: 1fr; }
+
+  @media (max-width: 900px) {
+    .lower { grid-template-columns: 1fr; } .live { grid-template-columns: repeat(3, 1fr); } .verdict { grid-column: 1 / -1; justify-self: start; text-align: left; }
+    header { padding: 0 16px; gap: 12px; } .src { display: none; } main { padding: 24px 16px; } .board { padding: 20px; } pre { font-size: 15px; line-height: 26px; }
+    .caption .keys { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="cap" aria-hidden="true"></span>Keystroke</div>
+  <nav class="seg" id="langs" aria-label="Language"></nav>
+  <span class="src" id="src"></span>
+</header>
+<main>
+  <div class="caption"><span id="lang"></span><span class="file" id="file"></span>
+    <span class="keys"><span><kbd>Tab</kbd>skips indentation</span><span><kbd>Esc</kbd>new snippet</span></span></div>
+  <section class="board" aria-label="Code to type"><pre id="code"></pre><div class="idle">Click here to keep typing</div></section>
+  <section class="live">
+    <div><div class="label">Speed</div><div class="fig" id="wpm">0<small>wpm</small></div></div>
+    <div><div class="label">Accuracy</div><div class="fig" id="acc">100<small>%</small></div></div>
+    <div><div class="label">Time</div><div class="fig" id="time">0.0<small>s</small></div></div>
+    <div class="verdict" id="verdict">Start typing. The timer starts on your first key</div>
+  </section>
+  <section class="lower">
+    <div class="card">
+      <h2>Missed keys</h2><div class="sub" id="kbsub">Darker keys are ones you miss more often, across all your runs</div>
+      <div class="kb" id="kb"></div>
+      <div class="legend">Fewer misses <span class="ramp"></span> More</div>
+      <div class="worst" id="worst"></div>
+    </div>
+    <div class="card"><h2>Recent runs</h2><div class="sub" id="avg">No runs yet</div><ul class="runs" id="runs"></ul></div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const ROWS = [
+  [["`"], ["1"], ["2"], ["3"], ["4"], ["5"], ["6"], ["7"], ["8"], ["9"], ["0"], ["-"], ["="], ["Bksp", 2]],
+  [["Tab", 1.5], ["q"], ["w"], ["e"], ["r"], ["t"], ["y"], ["u"], ["i"], ["o"], ["p"], ["["], ["]"], ["\\", 1.5]],
+  [["Caps", 1.8], ["a"], ["s"], ["d"], ["f"], ["g"], ["h"], ["j"], ["k"], ["l"], [";"], ["'"], ["Enter", 2.2]],
+  [["Shift", 2.3], ["z"], ["x"], ["c"], ["v"], ["b"], ["n"], ["m"], [","], ["."], ["/"], ["Shift", 2.7]],
+  [["Space", 8]],
+];
+const SHIFTED = { "~": "`", "!": "1", "@": "2", "#": "3", "$": "4", "%": "5", "^": "6", "&": "7", "*": "8", "(": "9", ")": "0", "_": "-", "+": "=",
+                  "{": "[", "}": "]", "|": "\\", ":": ";", '"': "'", "<": ",", ">": ".", "?": "/" };
+const keyOf = ch => ch === "\n" ? "Enter" : ch === " " ? "Space" : SHIFTED[ch] || ch.toLowerCase();
+
+let lang = "All", snip = null, spans = [], pos = 0, start = 0, misses = 0, hits = 0, keyLog = {}, missedHere = false, finished = false, stats = null, timer;
+
+async function next() {
+  const s = await (await fetch("/api/snippet?lang=" + encodeURIComponent(lang))).json();
+  if (s.error) { $("code").textContent = s.error; return; }
+  snip = s; pos = 0; start = 0; misses = 0; hits = 0; keyLog = {}; missedHere = false; finished = false; clearInterval(timer);
+  $("file").textContent = s.file; $("lang").textContent = s.lang;
+  $("code").innerHTML = [...s.code].map(ch => ch === "\n" ? `<span class="nl"></span>\n` : `<span>${esc(ch)}</span>`).join("");
+  spans = [...$("code").children];
+  skipIndent(); paint(); live();
+  $("verdict").innerHTML = "Start typing. The timer starts on your first key";
+}
+
+function skipIndent() {  // auto-indent like an editor: after Enter, jump over leading spaces
+  if (pos > 0 && snip.code[pos - 1] !== "\n") return;
+  while (snip.code[pos] === " ") spans[pos++].classList.add("done");
+}
+
+function paint() {
+  spans.forEach(s => s.classList.remove("cur", "miss"));
+  if (pos < spans.length) { spans[pos].classList.add("cur"); if (missedHere) spans[pos].classList.add("miss"); }
+}
+
+function live() {
+  const secs = start ? (performance.now() - start) / 1000 : 0, typed = pos;
+  $("wpm").innerHTML = `${secs > 1 ? Math.round(typed / 5 / (secs / 60)) : 0}<small>wpm</small>`;
+  $("acc").innerHTML = `${hits + misses ? Math.round(hits / (hits + misses) * 100) : 100}<small>%</small>`;
+  $("time").innerHTML = `${secs.toFixed(1)}<small>s</small>`;
+}
+
+function log(ch, miss) {
+  const k = keyOf(ch); keyLog[k] ||= [0, 0]; keyLog[k][0]++; if (miss) keyLog[k][1]++;
+}
+
+async function finish() {
+  finished = true; clearInterval(timer); live(); paint();
+  const secs = (performance.now() - start) / 1000;
+  const run = { wpm: Math.round(snip.code.length / 5 / (secs / 60)), acc: +(hits / (hits + misses)).toFixed(3), file: snip.file, lang: snip.lang,
+                chars: snip.code.length, keys: keyLog };
+  const prev = stats.sessions.slice(-20), avg = prev.length ? prev.reduce((a, s) => a + s.wpm, 0) / prev.length : null;
+  stats = { ...stats, ...(await (await fetch("/api/result", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(run) })).json()) };
+  const diff = avg == null ? null : Math.round(run.wpm - avg);
+  $("verdict").innerHTML = (diff == null ? `<b>First run saved</b>` : `<b class="${diff >= 0 ? "up" : "down"}">${diff >= 0 ? "+" : ""}${diff} wpm</b> vs your average of ${Math.round(avg)}`)
+    + `<br><kbd>Enter</kbd>next snippet`;
+  side();
+}
+
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || !snip) return;
+  if (e.key === "Escape") { e.preventDefault(); return next(); }
+  if (finished) { if (e.key === "Enter") { e.preventDefault(); next(); } return; }
+  const want = snip.code[pos];
+  let got = e.key === "Enter" ? "\n" : e.key.length === 1 ? e.key : null;
+  if (e.key === "Tab") {
+    e.preventDefault();
+    if (want === " ") { let n = 0; while (snip.code[pos] === " " && n++ < 4) { spans[pos++].classList.add("done"); } paint(); }
+    return;
+  }
+  if (e.key === "Backspace" || got == null) return;
+  e.preventDefault();
+  if (!start) { start = performance.now(); timer = setInterval(live, 100); }
+  if (got === want) {
+    log(want, false); if (!missedHere) hits++;
+    spans[pos++].classList.add("done"); missedHere = false; skipIndent();
+    if (pos >= spans.length) return finish();
+  } else if (!missedHere) { misses++; missedHere = true; log(want, true); keyLog[keyOf(want)][0]--; }
+  paint();
+});
+addEventListener("blur", () => document.body.classList.add("blur"));
+addEventListener("focus", () => document.body.classList.remove("blur"));
+
+function side() {
+  const k = stats.keys, rated = Object.entries(k).filter(([, [t]]) => t >= 5).map(([key, [t, m]]) => [key, m / t, t, m]);
+  const max = Math.max(0.05, ...rated.map(r => r[1]));
+  $("kb").innerHTML = ROWS.map(row => `<div class="r">${row.map(([label, w = 1]) => {
+    const id = label === "Bksp" ? "Backspace" : label, d = k[id], t = d?.[0] || 0, rate = t ? d[1] / t : 0;
+    const style = `flex-grow:${w}` + (t >= 5 ? `;background:color-mix(in oklab, var(--ember) ${Math.round(rate / max * 80)}%, var(--raised))` : "");
+    const tip = t ? `${label}: missed ${d[1]} of ${t}` : `${label}: not enough data`;
+    return `<div class="key ${t >= 5 ? "" : "none"}" style="${style}" title="${esc(tip)}">${esc(label)}${t >= 5 && rate > 0 ? `<span class="pc num">${Math.round(rate * 100)}</span>` : ""}</div>`;
+  }).join("")}</div>`).join("");
+  const worst = rated.filter(r => r[3] > 0).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  $("worst").innerHTML = worst.length ? `<span>Practice:</span>` + worst.map(([key, r]) => `<span><kbd>${esc(key)}</kbd>${Math.round(r * 100)}% missed</span>`).join("") : "";
+  const runs = stats.sessions.slice(-8).reverse();
+  const recent = stats.sessions.slice(-20);
+  $("avg").textContent = recent.length ? `Average ${Math.round(recent.reduce((a, s) => a + s.wpm, 0) / recent.length)} wpm over your last ${recent.length} ${recent.length === 1 ? "run" : "runs"}` : "No runs yet";
+  $("runs").innerHTML = runs.map(s => `<li><span class="w">${s.wpm} wpm</span><span class="a">${Math.round(s.acc * 100)}%</span><span class="f" title="${esc(s.file)}">${esc(s.file.split("/").pop())}</span></li>`).join("")
+    || `<li class="emptyrow">Finish a snippet to see it here</li>`;
+}
+
+(async () => {
+  stats = await (await fetch("/api/stats")).json();
+  $("src").textContent = `${stats.snippets.toLocaleString()} snippets from ${stats.folder.split(/[\\/]/).pop()}`;
+  $("langs").innerHTML = ["All", ...stats.langs.slice(0, 5)].map(l => `<button class="${l === lang ? "on" : ""}" data-l="${esc(l)}">${esc(l)}</button>`).join("");
+  $("langs").onclick = e => { const b = e.target.closest("button"); if (!b) return; lang = b.dataset.l;
+    $("langs").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); b.blur(); next(); };
+  side(); next();
+})();
+</script>
+</body>
+</html>
